@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+:root {
+  --kb-canvas: #F6F3EC;
+  --kb-topbar: rgba(250, 248, 243, 0.92);
+  --kb-hero-top: #D5ECDF;
+  --kb-hero-mid: #E6F2EB;
+  --kb-stripe: rgba(11, 110, 79, 0.055);
+  --kb-beam: rgba(255, 255, 255, 0.56);
+  --kb-card: #FFFEFB;
+  --kb-card-border: #DFDAD0;
+  --kb-ink: #0F241C;
+  --kb-ink-muted: #4A5D54;
+  --kb-emerald: #0B6E4F;
+  --kb-emerald-hover: #095940;
+  --kb-emerald-soft: #E5F4EC;
+  --kb-emerald-border: #B7DFC9;
+  --kb-emerald-ink: #0A4D38;
+  --kb-sage-bg: #E4F0E9;
+  --kb-sage-border: #C0D9CA;
+  --kb-apricot-bg: #F7ECE0;
+  --kb-apricot-border: #E5CEBD;
+  --kb-apricot-ink: #2B1F16;
+  --kb-apricot-accent: #9A4A18;
+  --kb-violet: #6D28D9;
+  --kb-crimson: #C81E2B;
+  --kb-sand: #ECE8DF;
+  --kb-linen: #F2EFE9;
+  --kb-shadow: 0 12px 32px rgba(15, 36, 28, 0.075);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--kb-canvas);
+  color: var(--kb-ink);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.stadium-hero {
+  background:
+    linear-gradient(122deg, transparent 0%, var(--kb-beam) 20%, transparent 38%),
+    linear-gradient(238deg, transparent 0%, var(--kb-beam) 20%, transparent 38%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 34px,
+      var(--kb-stripe) 34px,
+      var(--kb-stripe) 68px
+    ),
+    linear-gradient(180deg, var(--kb-hero-top) 0%, var(--kb-hero-mid) 58%, var(--kb-canvas) 100%);
+}
+
+.kb-card {
+  background: var(--kb-card);
+  border: 1px solid var(--kb-card-border);
+  box-shadow: var(--kb-shadow);
+}
+
+.kb-card-flat {
+  background: var(--kb-card);
+  border: 1px solid var(--kb-card-border);
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
