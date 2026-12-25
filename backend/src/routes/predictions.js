@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Match } from '../models/Match.js';
 import { Prediction } from '../models/Prediction.js';
 import { requireAuth } from '../middleware/auth.js';
-import { getLeaderboard, placePrediction } from '../services/predictionService.js';
+import { getLeaderboard, getPredictionSplit, placePrediction } from '../services/predictionService.js';
 
 export const predictionsRouter = Router();
 
@@ -20,14 +20,25 @@ predictionsRouter.post('/:id/predictions', requireAuth, async (req, res, next) =
     const match = await Match.findOne({ matchId: req.params.id });
     if (!match) return res.status(404).json({ error: 'Match not found' });
 
-    const prediction = await placePrediction({
+    const { prediction, split } = await placePrediction({
       match,
       user: req.user,
       innings: parsed.innings,
       over: parsed.over,
       bucket: parsed.bucket,
     });
-    return res.status(201).json({ prediction });
+    return res.status(201).json({ prediction, split });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+predictionsRouter.get('/:id/predictions/split', async (req, res, next) => {
+  try {
+    const innings = Math.max(1, Math.min(2, Number(req.query.innings || 1)));
+    const over = Math.max(1, Number(req.query.over || 1));
+    const split = await getPredictionSplit(req.params.id, innings, over);
+    return res.json({ split });
   } catch (err) {
     return next(err);
   }

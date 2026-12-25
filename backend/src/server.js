@@ -13,9 +13,11 @@ async function main() {
   await initRedis();
   await ensureSeedData();
 
-  const app = createApp();
+  let getTotalClients = () => 0;
+  const app = createApp({ getConnectedClients: () => getTotalClients() });
   const server = http.createServer(app);
-  createWsHub(server);
+  const hub = createWsHub(server);
+  getTotalClients = hub.getTotalClients;
 
   server.listen(env.port, () => {
     console.log(

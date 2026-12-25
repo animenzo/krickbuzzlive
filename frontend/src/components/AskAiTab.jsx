@@ -8,8 +8,8 @@ const QUICK_CHIPS = [
   'Current run rate?',
   'Most wickets?',
   'Last wicket?',
-  'What happened last over?',
   'Extras breakdown?',
+  'Last over runs?',
 ];
 
 export function AskAiTab({ matchId }) {
@@ -45,7 +45,14 @@ export function AskAiTab({ matchId }) {
         method: 'POST',
         body: { question: q },
       });
-      setItems((prev) => [{ id: Date.now(), q, a: res.answer, source: res.source }, ...prev]);
+      setItems((prev) => [
+        {
+          id: Date.now(),
+          q,
+          a: res.answer,
+        },
+        ...prev,
+      ]);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -122,7 +129,7 @@ export function AskAiTab({ matchId }) {
           <div className="flex items-center gap-2">
             <HiOutlineSparkles className="w-5 h-5" style={{ color: 'var(--kb-apricot-accent)' }} />
             <h3 className="text-sm font-black" style={{ color: 'var(--kb-apricot-ink)' }}>
-              Ask the Match AI
+              Ask the Match
             </h3>
           </div>
           <span
@@ -133,17 +140,17 @@ export function AskAiTab({ matchId }) {
           </span>
         </div>
         <p className="text-xs mb-3 leading-relaxed" style={{ color: 'var(--kb-apricot-ink)', opacity: 0.85 }}>
-          Grounded strictly in stored ball-by-ball stats — tap a chip, type, or use the mic to ask hands-free.
+          Instant answers from the live scorecard — tap a quick question, type, or use the mic.
         </p>
 
-        <div className="flex flex-wrap gap-2 mb-3.5">
+        <div className="flex flex-wrap gap-1.5 mb-3.5">
           {QUICK_CHIPS.map((chip) => (
             <button
               key={chip}
               onClick={() => submitQuestion(chip)}
               disabled={loading}
-              className="px-3 py-1.5 rounded-full text-xs font-bold bg-white/90 border transition hover:bg-white cursor-pointer"
-              style={{ borderColor: 'var(--kb-apricot-border)', color: 'var(--kb-apricot-ink)' }}
+              className="px-2.5 py-1.5 rounded-full text-xs font-bold border transition hover:opacity-90 cursor-pointer"
+              style={{ background: 'var(--kb-card)', borderColor: 'var(--kb-apricot-border)', color: 'var(--kb-ink)' }}
             >
               {chip}
             </button>
@@ -162,21 +169,20 @@ export function AskAiTab({ matchId }) {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder={listening ? 'Listening… speak your question' : 'Ask about score, top scorer, run rate…'}
-            className="flex-1 rounded-2xl px-3.5 py-2.5 text-sm bg-white border focus:outline-none focus:ring-2 focus:ring-[#9A4A18]/25"
-            style={{ borderColor: listening ? 'var(--kb-emerald)' : 'var(--kb-apricot-border)', color: 'var(--kb-ink)' }}
+            className="flex-1 rounded-2xl px-3.5 py-2.5 text-sm border focus:outline-none focus:ring-2 focus:ring-[#9A4A18]/25"
+            style={{ background: 'var(--kb-card)', borderColor: listening ? 'var(--kb-emerald)' : 'var(--kb-apricot-border)', color: 'var(--kb-ink)' }}
           />
           <button
             type="button"
             onClick={toggleVoice}
             aria-label={listening ? 'Stop voice input' : 'Ask with voice'}
-            title={listening ? 'Stop listening' : 'Ask with voice'}
             className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border cursor-pointer transition ${
-              listening ? 'animate-pulse text-white' : 'bg-white'
+              listening ? 'animate-pulse text-white' : ''
             }`}
             style={
               listening
                 ? { background: 'var(--kb-crimson)', borderColor: 'var(--kb-crimson)' }
-                : { borderColor: 'var(--kb-apricot-border)', color: 'var(--kb-apricot-accent)' }
+                : { background: 'var(--kb-card)', borderColor: 'var(--kb-apricot-border)', color: 'var(--kb-apricot-accent)' }
             }
           >
             {listening ? <FiMicOff className="w-4 h-4" /> : <FiMic className="w-4 h-4" />}
@@ -213,15 +219,15 @@ export function AskAiTab({ matchId }) {
         {items.length === 0 ? (
           <div className="kb-card-flat rounded-2xl p-6 text-center">
             <p className="text-xs font-semibold" style={{ color: 'var(--kb-ink-muted)' }}>
-              Tap a quick question, type, or press the microphone to query the live scorebook.
+              Tap a quick question, type, or use the mic to ask about the match.
             </p>
           </div>
         ) : (
           items.map((item) => (
-            <div key={item.id} className="kb-card-flat rounded-2xl p-4 space-y-2">
+            <div key={item.id} className="kb-card-flat rounded-2xl p-4 space-y-1.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="text-xs font-bold" style={{ color: 'var(--kb-ink-muted)' }}>
-                  You asked: <span style={{ color: 'var(--kb-ink)' }}>{item.q}</span>
+                  {item.q}
                 </div>
                 {typeof window !== 'undefined' && 'speechSynthesis' in window && (
                   <button
@@ -238,16 +244,6 @@ export function AskAiTab({ matchId }) {
               <p className="text-sm font-semibold leading-relaxed" style={{ color: 'var(--kb-emerald-ink)' }}>
                 {item.a}
               </p>
-              <span
-                className="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
-                style={{
-                  background: 'var(--kb-emerald-soft)',
-                  borderColor: 'var(--kb-emerald-border)',
-                  color: 'var(--kb-emerald)',
-                }}
-              >
-                Source: Live DB · {item.source}
-              </span>
             </div>
           ))
         )}

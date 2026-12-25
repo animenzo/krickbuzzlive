@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { AuthPage } from './pages/AuthPage.jsx';
@@ -31,20 +32,22 @@ function NotFound() {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <AuthProvider>
-        <BrowserRouter>
-          <Navbar />
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/login" element={<AuthPage defaultMode="login" />} />
-            <Route path="/signup" element={<AuthPage defaultMode="signup" />} />
-            <Route path="/matches/:id" element={<MatchCentrePage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Navbar />
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/login" element={<AuthPage defaultMode="login" />} />
+              <Route path="/signup" element={<AuthPage defaultMode="signup" />} />
+              <Route path="/matches/:id" element={<MatchCentrePage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </ThemeProvider>
     </MotionConfig>
   );
 }

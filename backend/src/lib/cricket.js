@@ -22,8 +22,39 @@ export function ballLabel({ runsOffBat = 0, extras = { type: 'none', runs: 0 }, 
 }
 
 /**
- * Computes full scoreboard, batting/bowling scorecards, extras, and fall of wickets
- * deterministically from an ordered list of ball documents for ONE innings.
+ * Deterministic T20 win-probability estimate (no LLM guessing!).
+ * Returns { battingPct, bowlingPct } summing to 100.
+ */
+export function computeWinProbability({ runs, wickets, legalBalls, target = null, oversPerInnings = 20 }) {
+  const maxBalls = Math.max(6, oversPerInnings * 6);
+  const wicketsInHand = Math.max(0, 10 - wickets);
+  const clamp = (v) => Math.max(2, Math.min(98, Math.round(v)));
+
+  if (target !== null) {
+    if (runs >= target) return { battingPct: 100, bowlingPct: 0 };
+    const ballsLeft = Math.max(0, maxBalls - legalBalls);
+    if (ballsLeft === 0 || wicketsInHand === 0) return { battingPct: 0, bowlingPct: 100 };
+    const reqRuns = Math.max(0, target - runs);
+    const rrr = (reqRuns / ballsLeft) * 6;
+    // Balanced T20 chase heuristic around par RRR ~8.5 adjusted by wickets in hand
+    const parRrr = 6.2 + wicketsInHand * 0.45;
+    const edge = (parRrr - rrr) * 8.5 + (wicketsInHand - 5) * 4.5;
+    const batPct = clamp(50 + edge);
+    return { battingPct: batPct, bowlingPct: 100 - batPct };
+  }
+
+  // First innings: compare projected score vs par ~168 scaled for format overs
+  const parScore = (oversPerInnings / 20) * 168;
+  const oversPlayed = Math.max(0.5, legalBalls / 6);
+  const crr = runs / oversPlayed;
+  const projected = runs + crr * Math.max(0, oversPerInnings - oversPlayed) * (0.55 + wicketsInHand * 0.045);
+  const batPct = clamp(50 + ((projected - parScore) / parScore) * 75 + (wicketsInHand - 7) * 3.5);
+  return { battingPct: batPct, bowlingPct: 100 - batPct };
+}
+
+/**
+ * Computes full scoreboard, batting/bowling scorecards, extras, fall of wickets,
+ * active crease partnership, Manhattan over totals, Worm cumulative curve & win probability.
  */
 export function computeInningsState(balls, { battingTeam, bowlingTeam, oversPerInnings = 20, target = null } = {}) {
   let runs = 0;
@@ -34,7 +65,10 @@ export function computeInningsState(balls, { battingTeam, bowlingTeam, oversPerI
   const batters = new Map();
   const bowlers = new Map();
   const fallOfWickets = [];
-  const overTotals = new Map(); // over -> runs
+  const overMap = new Map(); // over -> { over, runs, wickets, legalBalls, bowler, scoreAfter, wicketsAfter }
+
+  let partnershipRuns = 0;
+  let partnershipBalls = 0;
 
   const ensureBatter = (name) => {
     if (!batters.has(name)) {
@@ -75,8 +109,25 @@ export function computeInningsState(balls, { battingTeam, bowlingTeam, oversPerI
 
     runs += totalBallRuns;
     if (legal) legalBalls += 1;
+    partnershipRuns += totalBallRuns;
+    if (eType !== 'wide') partnershipBalls += 1;
 
-    overTotals.set(ball.over, (overTotals.get(ball.over) || 0) + totalBallRuns);
+    if (!overMap.has(ball.over)) {
+      overMap.set(ball.over, {
+        over: ball.over,
+        runs: 0,
+        wickets: 0,
+        legalBalls: 0,
+        bowler: ball.bowler,
+        scoreAfter: runs,
+        wicketsAfter: wickets,
+      });
+    }
+    const ovEntry = overMap.get(ball.over);
+    ovEntry.runs += totalBallRuns;
+    if (legal) ovEntry.legalBalls += 1;
+    ovEntry.bowler = ball.bowler;
+    ovEntry.scoreAfter = runs;
 
     if (eType !== 'none' && eRuns > 0) {
       if (extrasBreakdown[eType] !== undefined) extrasBreakdown[eType] += eRuns;
@@ -94,7 +145,6 @@ export function computeInningsState(balls, { battingTeam, bowlingTeam, oversPerI
 
     const bowler = ensureBowler(ball.bowler);
     if (legal) bowler.legalBalls += 1;
-    // Byes & leg-byes do not count against bowler runs conceded
     if (eType === 'none' || eType === 'wide' || eType === 'noball') {
       bowler.runs += totalBallRuns;
     }
@@ -103,6 +153,7 @@ export function computeInningsState(balls, { battingTeam, bowlingTeam, oversPerI
 
     if (ball.isWicket) {
       wickets += 1;
+      ovEntry.wickets += 1;
       const outName = ball.dismissedPlayer || ball.striker;
       const outBatter = ensureBatter(outName);
       outBatter.isOut = true;
@@ -117,7 +168,10 @@ export function computeInningsState(balls, { battingTeam, bowlingTeam, oversPerI
         overs: formatOvers(legalBalls),
         player: outName,
       });
+      partnershipRuns = 0;
+      partnershipBalls = 0;
     }
+    ovEntry.wicketsAfter = wickets;
   }
 
   const maxLegalBalls = oversPerInnings * 6;
@@ -137,6 +191,34 @@ export function computeInningsState(balls, { battingTeam, bowlingTeam, oversPerI
   const currentOverNumber =
     legalBalls >= maxLegalBalls ? oversPerInnings : Math.floor(legalBalls / 6) + 1;
 
+  // This over balls (all deliveries including extras for the active over)
+  const currentOverBalls = balls
+    .filter((b) => b.over === currentOverNumber)
+    .map((b) => ({
+      seq: b.seq,
+      label: b.label,
+      legal: b.legal,
+      isWicket: b.isWicket,
+      totalRuns: b.totalRuns,
+    }));
+
+  const overTotals = Array.from(overMap.values()).sort((a, b) => a.over - b.over);
+
+  // Active crease snapshot (striker, nonStriker, bowler, partnership)
+  let activeStriker = null;
+  let activeNonStriker = null;
+  let activeBowler = null;
+  if (currentBall) {
+    const sStat = batters.get(currentBall.striker);
+    const nsStat = batters.get(currentBall.nonStriker);
+    const bwStat = bowlers.get(currentBall.bowler);
+    activeStriker = sStat && !sStat.isOut ? { ...sStat } : { name: currentBall.striker, runs: 0, balls: 0, strikeRate: 0 };
+    activeNonStriker = nsStat && !nsStat.isOut ? { ...nsStat } : { name: currentBall.nonStriker, runs: 0, balls: 0, strikeRate: 0 };
+    activeBowler = bwStat ? { ...bwStat } : { name: currentBall.bowler, overs: '0.0', runs: 0, wickets: 0, economy: 0 };
+  }
+
+  const winProb = computeWinProbability({ runs, wickets, legalBalls, target, oversPerInnings });
+
   const isAllOut = wickets >= 10;
   const oversCompleted = legalBalls >= maxLegalBalls;
   const targetChased = target !== null && runs >= target;
@@ -153,12 +235,20 @@ export function computeInningsState(balls, { battingTeam, bowlingTeam, oversPerI
     requiredRuns: target !== null ? Math.max(0, target - runs) : null,
     ballsRemaining: target !== null ? Math.max(0, maxLegalBalls - legalBalls) : null,
     currentOver: currentOverNumber,
+    currentOverBalls,
     lastSix,
     extras: extrasBreakdown,
     batting: Array.from(batters.values()),
     bowling: Array.from(bowlers.values()),
     fallOfWickets,
-    overTotals: Array.from(overTotals.entries()).map(([over, overRuns]) => ({ over, runs: overRuns })),
+    overTotals,
+    winProb,
+    crease: {
+      striker: activeStriker,
+      nonStriker: activeNonStriker,
+      bowler: activeBowler,
+      partnership: { runs: partnershipRuns, balls: partnershipBalls },
+    },
     inningsEnded: isAllOut || oversCompleted || targetChased,
     targetChased,
   };
@@ -267,7 +357,8 @@ export function buildMatchFacts(match, allBalls) {
     lastOver: lastOverEntry,
     innings1Score: `${inn1.battingTeam} ${inn1.runs}/${inn1.wickets} (${inn1.overs} ov)`,
     innings2Score: inn2 ? `${inn2.battingTeam} ${inn2.runs}/${inn2.wickets} (${inn2.overs} ov)` : null,
-    recentOvers: active.overTotals.slice(-5),
+    recentOvers: active.overTotals.slice(-5).map((o) => ({ over: o.over, runs: o.runs, wickets: o.wickets })),
+    winProbability: active.winProb,
     resultText: match.resultText || null,
   };
 }

@@ -1,10 +1,30 @@
 import { Ball } from '../models/Ball.js';
 import { Prediction } from '../models/Prediction.js';
-import { isOverLocked, scorePrediction } from '../lib/predictions.js';
+import { isOverLocked, PREDICTION_BUCKETS, scorePrediction } from '../lib/predictions.js';
 import { publishEvent } from '../config/redis.js';
 
 export function matchEventsChannel(matchId) {
   return `match:${matchId}:events`;
+}
+
+export async function getPredictionSplit(matchId, innings, over) {
+  const rows = await Prediction.aggregate([
+    { $match: { matchId, innings, over } },
+    { $group: { _id: '$bucket', count: { $sum: 1 } } },
+  ]);
+  const counts = { '0-5': 0, '6-10': 0, '11+': 0 };
+  let total = 0;
+  for (const r of rows) {
+    if (counts[r._id] !== undefined) {
+      counts[r._id] = r.count;
+      total += r.count;
+    }
+  }
+  const percentages = {};
+  for (const b of PREDICTION_BUCKETS) {
+    percentages[b] = total === 0 ? 0 : Math.round((counts[b] / total) * 100);
+  }
+  return { innings, over, total, counts, percentages };
 }
 
 export async function placePrediction({ match, user, innings, over, bucket }) {
@@ -41,7 +61,14 @@ export async function placePrediction({ match, user, innings, over, bucket }) {
       points: 0,
       outcome: 'pending',
     });
-    return pred;
+
+    const split = await getPredictionSplit(match.matchId, innings, over);
+    publishEvent(
+      matchEventsChannel(match.matchId),
+      JSON.stringify({ type: 'prediction-split', matchId: match.matchId, split })
+    ).catch(() => {});
+
+    return { prediction: pred, split };
   } catch (err) {
     if (err?.code === 11000) {
       const dupErr = new Error(`You already submitted a prediction for Innings ${innings}, Over ${over}.`);
@@ -91,6 +118,23 @@ export async function settlePredictionsForOver({ matchId, innings, over, overRun
 }
 
 export async function getLeaderboard(matchId) {
+  const allScored = await Prediction.find({ matchId, status: 'scored' })
+    .sort({ innings: -1, over: -1, updatedAt: -1 })
+    .lean();
+
+  // Compute consecutive exact/adjacent hit streak per user
+  const streakMap = new Map();
+  const closedSet = new Set();
+  for (const p of allScored) {
+    const uid = p.userId.toString();
+    if (closedSet.has(uid)) continue;
+    if (p.points > 0) {
+      streakMap.set(uid, (streakMap.get(uid) || 0) + 1);
+    } else {
+      closedSet.add(uid);
+    }
+  }
+
   const rows = await Prediction.aggregate([
     { $match: { matchId } },
     {
@@ -117,5 +161,6 @@ export async function getLeaderboard(matchId) {
     scoredPredictions: r.scoredPredictions,
     exactHits: r.exactHits,
     adjacentHits: r.adjacentHits,
+    streak: streakMap.get(r._id.toString()) || 0,
   }));
 }

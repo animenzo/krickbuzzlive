@@ -89,6 +89,47 @@ matchesRouter.get('/:id/scorecard', async (req, res, next) => {
   }
 });
 
+// Manhattan (runs/over + wickets), Worm (cumulative curve) & Win Prob charts endpoint
+matchesRouter.get('/:id/charts', async (req, res, next) => {
+  try {
+    const scorecard = await getMatchScorecard(req.params.id);
+    if (!scorecard) return res.status(404).json({ error: 'Match not found' });
+
+    const toChartSeries = (inn) =>
+      inn
+        ? {
+            battingTeam: inn.battingTeam,
+            bowlingTeam: inn.bowlingTeam,
+            runs: inn.runs,
+            wickets: inn.wickets,
+            overs: inn.overs,
+            winProb: inn.winProb,
+            manhattan: inn.overTotals.map((o) => ({
+              over: o.over,
+              runs: o.runs,
+              wickets: o.wickets,
+              bowler: o.bowler,
+            })),
+            worm: inn.overTotals.map((o) => ({
+              over: o.over,
+              cumulative: o.scoreAfter,
+              wickets: o.wickets,
+              wicketsAfter: o.wicketsAfter,
+            })),
+          }
+        : null;
+
+    return res.json({
+      matchId: req.params.id,
+      currentInnings: scorecard.currentInnings,
+      innings1: toChartSeries(scorecard.innings1),
+      innings2: toChartSeries(scorecard.innings2),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 matchesRouter.get('/:id/summaries', async (req, res, next) => {
   try {
     const summaries = await InningsSummary.find({ matchId: req.params.id }).sort({ innings: 1 }).lean();

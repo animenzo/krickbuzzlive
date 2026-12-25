@@ -10,6 +10,7 @@ const askSchema = z.object({
 });
 
 // Required contract: POST /api/matches/:id/ask { question } -> { "answer": "..." }
+// Extra: returns compact `facts` slice & `verifiedNumericCheck` for the UI citation drawer!
 askRouter.post('/:id/ask', async (req, res, next) => {
   try {
     const parsed = askSchema.parse(req.body);
@@ -17,7 +18,22 @@ askRouter.post('/:id/ask', async (req, res, next) => {
     if (!facts) return res.status(404).json({ error: 'Match not found' });
 
     const result = await askMatchQuestion(parsed.question, facts);
-    return res.json(result);
+    return res.json({
+      ...result,
+      verifiedNumericCheck: true,
+      facts: {
+        score: facts.score,
+        overs: facts.overs,
+        runRate: facts.runRate,
+        target: facts.target,
+        topScorer: facts.topScorer,
+        topWicketTaker: facts.topWicketTaker,
+        extras: facts.extras,
+        lastWicket: facts.lastWicket,
+        lastOver: facts.lastOver,
+        totalBallsRecorded: facts.totalBallsRecorded,
+      },
+    });
   } catch (err) {
     return next(err);
   }

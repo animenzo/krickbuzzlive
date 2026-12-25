@@ -1,10 +1,12 @@
 import { Link, useLocation } from 'react-router-dom';
-import { FiShield, FiUser } from 'react-icons/fi';
+import { FiMoon, FiShield, FiSun, FiUser } from 'react-icons/fi';
 import { IoBaseballOutline } from 'react-icons/io5';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 
 export function Navbar() {
   const { user, isAdmin } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const onAuth = location.pathname === '/login' || location.pathname === '/signup';
 
@@ -13,7 +15,10 @@ export function Navbar() {
       className="sticky top-0 z-40 backdrop-blur-md border-b"
       style={{ background: 'var(--kb-topbar)', borderColor: 'var(--kb-card-border)' }}
     >
-      <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+      <a href="#main" className="skip-link">
+        Skip to match
+      </a>
+      <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
         <Link to="/" className="flex items-center gap-2 group focus:outline-none focus-visible:ring-2 rounded-lg">
           <span
             className="w-8 h-8 rounded-full flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105"
@@ -26,7 +31,22 @@ export function Navbar() {
           </span>
         </Link>
 
-        <nav className="flex items-center gap-2 sm:gap-3" aria-label="Primary navigation">
+        <nav className="flex items-center gap-2" aria-label="Primary navigation">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="w-8 h-8 rounded-full border flex items-center justify-center cursor-pointer transition hover:opacity-85"
+            style={{
+              background: 'var(--kb-card)',
+              borderColor: 'var(--kb-card-border)',
+              color: 'var(--kb-ink)',
+            }}
+          >
+            {isDark ? <FiSun className="w-3.5 h-3.5" /> : <FiMoon className="w-3.5 h-3.5" />}
+          </button>
+
           {user ? (
             <>
               {isAdmin && (

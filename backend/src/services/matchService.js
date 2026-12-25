@@ -336,7 +336,10 @@ export async function recordBall(matchId, input = {}) {
     requiredRuns: nextState.requiredRuns,
     ballsRemaining: nextState.ballsRemaining,
     currentOver: nextState.currentOver,
+    currentOverBalls: nextState.currentOverBalls,
     lastSix: nextState.lastSix,
+    winProb: nextState.winProb,
+    crease: nextState.crease,
     innings,
   };
 
@@ -378,6 +381,7 @@ export async function recordBall(matchId, input = {}) {
   await match.save();
 
   // 1) Hot replay cache & IMMEDIATE fan-out (never waits for AI!)
+  const deliveredAtMs = Date.now();
   await cacheBall(matchId, serialized);
   const wsPayload = JSON.stringify({
     type: 'ball',
@@ -387,14 +391,31 @@ export async function recordBall(matchId, input = {}) {
     scoreboard: snapshot,
     matchStatus: match.status,
     resultText: match.resultText,
+    deliveredAtMs,
   });
   await publishEvent(matchEventsChannel(matchId), wsPayload);
 
   // 2) Settle over predictions if over just completed
   if (overCompleted) {
-    const completedOverTotal = nextState.overTotals.find((o) => o.over === over)?.runs ?? 0;
-    settlePredictionsForOver({ matchId, innings, over, overRuns: completedOverTotal }).catch((err) =>
+    const ovDigest = nextState.overTotals.find((o) => o.over === over) || { runs: 0, wickets: 0, bowler: serialized.bowler };
+    settlePredictionsForOver({ matchId, innings, over, overRuns: ovDigest.runs }).catch((err) =>
       console.error('[predictions:settle] failed:', err.message)
+    );
+    await publishEvent(
+      matchEventsChannel(matchId),
+      JSON.stringify({
+        type: 'over-summary',
+        matchId,
+        digest: {
+          innings,
+          over,
+          runs: ovDigest.runs,
+          wickets: ovDigest.wickets,
+          scoreAfter: `${nextState.runs}/${nextState.wickets}`,
+          battingTeam: nextState.battingTeam,
+          bowler: ovDigest.bowler,
+        },
+      })
     );
   }
 
@@ -405,10 +426,11 @@ export async function recordBall(matchId, input = {}) {
     });
   }
 
-  // 4) Async non-blocking AI commentary (M6a)
+  // 4) Async non-blocking AI commentary (M6a) — tracks latency delta after live ball broadcast
   setImmediate(async () => {
     try {
       const commentary = await generateBallCommentary(serialized);
+      const aiLatencyMs = Date.now() - deliveredAtMs;
       await Ball.updateOne({ matchId, seq }, { $set: { commentary } });
       await updateCachedBallCommentary(matchId, seq, commentary);
       await publishEvent(
@@ -418,6 +440,7 @@ export async function recordBall(matchId, input = {}) {
           matchId,
           seq,
           commentary,
+          aiLatencyMs,
         })
       );
     } catch (err) {

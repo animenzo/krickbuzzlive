@@ -29,6 +29,36 @@
   --kb-shadow: 0 12px 32px rgba(15, 36, 28, 0.075);
 }
 
+/* Crisp Deep Stadium Pine Dark Theme (toggled via header moon/sun icon) */
+[data-theme="dark"] {
+  --kb-canvas: #07120E;
+  --kb-topbar: rgba(9, 24, 19, 0.92);
+  --kb-hero-top: #0C2A20;
+  --kb-hero-mid: #091E17;
+  --kb-stripe: rgba(16, 185, 129, 0.045);
+  --kb-beam: rgba(52, 211, 153, 0.06);
+  --kb-card: #0F241C;
+  --kb-card-border: #1E3E31;
+  --kb-ink: #ECF5F0;
+  --kb-ink-muted: #98B5A7;
+  --kb-emerald: #10B981;
+  --kb-emerald-hover: #059669;
+  --kb-emerald-soft: #123326;
+  --kb-emerald-border: #1E5440;
+  --kb-emerald-ink: #9EE7C9;
+  --kb-sage-bg: #102A21;
+  --kb-sage-border: #1E4939;
+  --kb-apricot-bg: #241D15;
+  --kb-apricot-border: #4A3825;
+  --kb-apricot-ink: #F8E5CE;
+  --kb-apricot-accent: #F5A65B;
+  --kb-violet: #8B5CF6;
+  --kb-crimson: #EF4444;
+  --kb-sand: #183429;
+  --kb-linen: #0B1B15;
+  --kb-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
 html,
 body {
   margin: 0;
@@ -37,6 +67,23 @@ body {
   color: var(--kb-ink);
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  background: var(--kb-emerald);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.skip-link:focus {
+  left: 12px;
 }
 
 .stadium-hero {

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FiCheckCircle, FiShield } from 'react-icons/fi';
+import { FiActivity, FiCheckCircle, FiShield } from 'react-icons/fi';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -23,6 +23,22 @@ export function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState('');
   const [error, setError] = useState('');
+  const [health, setHealth] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    const poll = () => {
+      apiRequest('/api/health')
+        .then((h) => alive && setHealth(h))
+        .catch(() => {});
+    };
+    poll();
+    const t = setInterval(poll, 4000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
 
   if (!user || !isAdmin) {
     return (
@@ -127,6 +143,29 @@ export function AdminPage() {
             {error}
           </div>
         )}
+      </div>
+
+      {/* Live Hub Telemetry Card */}
+      <div className="kb-card-flat rounded-3xl p-5 space-y-3">
+        <div className="flex items-center gap-2">
+          <FiActivity className="w-4 h-4" style={{ color: 'var(--kb-emerald)' }} />
+          <h2 className="text-sm font-black" style={{ color: 'var(--kb-ink)' }}>
+            Live Hub Health &amp; Scaling Status
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          {[
+            { label: 'Node Instance', value: health?.instanceId || '—' },
+            { label: 'Pub/Sub Bus', value: health?.bus || '—' },
+            { label: 'WS Clients', value: String(health?.connectedClients ?? 0) },
+            { label: 'Cloud LLM', value: health?.llmConfigured ? health.llmModel : 'Fallback' },
+          ].map((s) => (
+            <div key={s.label} className="rounded-2xl p-3 border" style={{ background: 'var(--kb-linen)', borderColor: 'var(--kb-card-border)' }}>
+              <div className="text-[10px] font-bold uppercase" style={{ color: 'var(--kb-ink-muted)' }}>{s.label}</div>
+              <div className="font-black mt-0.5 truncate" style={{ color: 'var(--kb-ink)' }}>{s.value}</div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

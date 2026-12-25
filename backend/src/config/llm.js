@@ -47,8 +47,13 @@ export async function callLlmChat({ messages, temperature = 0.2, maxTokens = 260
         model: env.llm.model,
         messages,
         temperature,
-        max_tokens: maxTokens,
+        max_tokens: Math.max(maxTokens, 256),
       };
+      // Disable slow reasoning scratchpad on NVIDIA Nemotron so commentary/moderation
+      // return instant direct answers with non-null `message.content`.
+      if (env.llm.model.includes('nemotron')) {
+        body.chat_template_kwargs = { enable_thinking: false };
+      }
       if (useJsonFormat) {
         body.response_format = { type: 'json_object' };
       }

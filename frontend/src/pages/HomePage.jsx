@@ -16,6 +16,13 @@ export function HomePage() {
   const [previewBucket, setPreviewBucket] = useState('6-10');
   const [askAnswer, setAskAnswer] = useState('');
   const [askLoading, setAskLoading] = useState(false);
+  const [showPip, setShowPip] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setShowPip(window.scrollY > 420);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     apiRequest('/api/matches')
@@ -72,7 +79,7 @@ export function HomePage() {
               style={{ borderColor: 'var(--kb-emerald-border)', color: 'var(--kb-emerald-ink)' }}
             >
               <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: 'var(--kb-emerald)' }} />
-              LIVE NOW · Sub-second updates · Seq #{lastSeq}
+              LIVE NOW · Ball-by-ball updates
             </span>
           </div>
 
@@ -296,7 +303,7 @@ export function HomePage() {
               </div>
 
               <span className="text-xs font-extrabold mt-4" style={{ color: 'var(--kb-apricot-accent)' }}>
-                Source: Live DB · Zero invented stats
+                Powered by live match stats
               </span>
             </div>
           </div>
@@ -328,7 +335,7 @@ export function HomePage() {
                 bg: '#FAF0D9',
                 ink: '#9C6209',
                 title: 'Moderated live chat',
-                desc: 'Redis rate limits (5 msgs / 10s) and AI moderation keep every fan room fun and readable.',
+                desc: 'Smart rate limits and automatic moderation keep every fan room fun and readable.',
               },
             ].map((item) => (
               <div key={item.title} className="kb-card-flat rounded-2xl p-4 flex items-start gap-3.5">
@@ -401,6 +408,26 @@ export function HomePage() {
           </div>
         </section>
       </main>
+
+      {/* Floating Mini Picture-in-Picture Score Bar on Scroll */}
+      <AnimatePresence>
+        {showPip && (
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full kb-card flex items-center gap-3 text-xs font-extrabold whitespace-nowrap"
+          >
+            <span className="inline-flex items-center gap-1.5 tabular-nums" style={{ color: 'var(--kb-ink)' }}>
+              <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: 'var(--kb-emerald)' }} />
+              {teamACode} {scoreboard?.runs ?? 0}/{scoreboard?.wickets ?? 0} ({scoreboard?.overs ?? '0.0'})
+            </span>
+            <Link to="/matches/demo" className="font-black" style={{ color: 'var(--kb-emerald)' }}>
+              Watch Live →
+            </Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Bottom PWA Install Strip */}
       <footer className="border-t py-4 px-4" style={{ background: '#DCEEE4', borderColor: '#B8DAC6' }}>
