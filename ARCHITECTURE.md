@@ -7,35 +7,35 @@
 ## 1. High-Level Architecture
 
 ```mermaid
-flowchart TB
-    subgraph Clients["Clients"]
-        Web["React 18 PWA (Vercel / Nginx) - Framer Motion, Tailwind v4, SW Cache"]
-        Load["50+ WS Load and Contract Clients"]
+graph TB
+    subgraph Clients
+        Web[React 18 PWA - Vercel or Nginx]
+        Load[50+ WS Load and Contract Clients]
     end
 
-    subgraph Edge["Edge / Load Balancer"]
-        LB["Nginx L7 Proxy (docker-compose) or Managed HTTPS Edge (Render / Vercel)"]
+    subgraph EdgeLayer
+        LB[Nginx L7 Proxy or Managed HTTPS Edge]
     end
 
-    subgraph Compute["Stateless Node.js Backend Cluster"]
-        API1["api-1: Express REST + ws Hub"]
-        API2["api-2: Express REST + ws Hub"]
-        Sim["Demo Ball Simulator (Leader-locked via Redis)"]
-        AI["Async AI and Push Tasks (Non-blocking setImmediate)"]
+    subgraph BackendCluster
+        API1[api-1 Express REST and ws Hub]
+        API2[api-2 Express REST and ws Hub]
+        Sim[Demo Ball Simulator - Leader Locked]
+        AI[Async AI and Push Tasks]
     end
 
-    subgraph Data["Data and Messaging Layer"]
-        Redis[("Redis: Pub/Sub, Hot Replay ZSET, Rate Limits, Leader Lock")]
-        Mongo[("MongoDB: Users, Matches, Counters, Balls, Predictions, Chat, Summaries, Push")]
+    subgraph DataLayer
+        Redis[(Redis PubSub, Cache, Rate Limits, Lock)]
+        Mongo[(MongoDB Persistent Storage)]
     end
 
-    subgraph External["External Services"]
-        NIM["NVIDIA NIM Cloud LLM (nemotron-3.5-lightning-30b-a3b)"]
-        Push["Web Push Services (VAPID / Browser Push)"]
+    subgraph ExternalServices
+        NIM[NVIDIA NIM Cloud LLM]
+        Push[Web Push VAPID Services]
     end
 
-    Web <-->|"HTTPS / WSS"| LB
-    Load <-->|"HTTP / WS"| LB
+    Web -->|HTTPS and WSS| LB
+    Load -->|HTTP and WS| LB
     LB --> API1
     LB --> API2
 
@@ -44,16 +44,16 @@ flowchart TB
     API1 <--> Mongo
     API2 <--> Mongo
 
-    Sim -->|"Atomic seq + Snapshot"| Mongo
-    Sim -->|"Cache + Publish Ball"| Redis
-    Sim -->|"Fire-and-forget"| AI
+    Sim -->|Atomic seq and Snapshot| Mongo
+    Sim -->|Cache and Publish Ball| Redis
+    Sim -->|Async Dispatch| AI
 
-    AI -->|"Commentary if viewers active"| NIM
-    AI -->|"Wicket Alerts"| Push
-    AI -->|"Persist and Publish"| Redis
+    AI -->|Commentary if viewers active| NIM
+    AI -->|Wicket Alerts| Push
+    AI -->|Persist and Publish| Redis
 
-    API1 -->|"Chat Mod and Ask AI"| NIM
-    API2 -->|"Chat Mod and Ask AI"| NIM
+    API1 -->|Chat Mod and Ask AI| NIM
+    API2 -->|Chat Mod and Ask AI| NIM
 ```
 
 ### Dual Deployment Compatibility
