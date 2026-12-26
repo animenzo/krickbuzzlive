@@ -9,33 +9,33 @@
 ```mermaid
 flowchart TB
     subgraph Clients["Clients"]
-        Web["React 18 PWA (Vercel / Nginx)<br/>Framer Motion • Tailwind v4 • SW Offline Cache"]
-        Load["50+ WS Load & Contract Clients"]
+        Web["React 18 PWA (Vercel / Nginx) - Framer Motion, Tailwind v4, SW Cache"]
+        Load["50+ WS Load and Contract Clients"]
     end
 
     subgraph Edge["Edge / Load Balancer"]
-        LB["Nginx L7 Proxy (docker-compose)<br/>or Managed HTTPS Edge (Render / Vercel)"]
+        LB["Nginx L7 Proxy (docker-compose) or Managed HTTPS Edge (Render / Vercel)"]
     end
 
     subgraph Compute["Stateless Node.js Backend Cluster"]
-        API1["api-1<br/>Express REST + ws Hub"]
-        API2["api-2<br/>Express REST + ws Hub"]
-        Sim["Demo Ball Simulator<br/>(Leader-locked via Redis)"]
-        AI["Async AI & Push Tasks<br/>(Non-blocking setImmediate)"]
+        API1["api-1: Express REST + ws Hub"]
+        API2["api-2: Express REST + ws Hub"]
+        Sim["Demo Ball Simulator (Leader-locked via Redis)"]
+        AI["Async AI and Push Tasks (Non-blocking setImmediate)"]
     end
 
-    subgraph Data["Data & Messaging Layer"]
-        Redis[("Redis<br/>Pub/Sub • Hot Replay ZSET<br/>Rate Limits • Leader Lock<br/>PUBSUB NUMSUB Viewer Gate")]
-        Mongo[("MongoDB<br/>Users • Matches • Counters<br/>Balls • Predictions • Chat<br/>Summaries • PushSubscriptions")]
+    subgraph Data["Data and Messaging Layer"]
+        Redis[("Redis: Pub/Sub, Hot Replay ZSET, Rate Limits, Leader Lock")]
+        Mongo[("MongoDB: Users, Matches, Counters, Balls, Predictions, Chat, Summaries, Push")]
     end
 
     subgraph External["External Services"]
-        NIM["NVIDIA NIM Cloud LLM<br/>nemotron-3.5-lightning-30b-a3b<br/>(Sticky Multi-Key Failover)"]
-        Push["Web Push Services<br/>(VAPID / Browser Push)"]
+        NIM["NVIDIA NIM Cloud LLM (nemotron-3.5-lightning-30b-a3b)"]
+        Push["Web Push Services (VAPID / Browser Push)"]
     end
 
-    Web <-->|HTTPS / WSS| LB
-    Load <-->|HTTP / WS| LB
+    Web <-->|"HTTPS / WSS"| LB
+    Load <-->|"HTTP / WS"| LB
     LB --> API1
     LB --> API2
 
@@ -44,16 +44,16 @@ flowchart TB
     API1 <--> Mongo
     API2 <--> Mongo
 
-    Sim -->|Atomic seq + Score Snapshot| Mongo
-    Sim -->|Cache + Publish Ball| Redis
-    Sim -->|Fire-and-forget| AI
+    Sim -->|"Atomic seq + Snapshot"| Mongo
+    Sim -->|"Cache + Publish Ball"| Redis
+    Sim -->|"Fire-and-forget"| AI
 
-    AI -->|Commentary / Summary<br/>if viewers > 0| NIM
-    AI -->|Wicket Alerts| Push
-    AI -->|Persist & Publish| Redis
+    AI -->|"Commentary if viewers active"| NIM
+    AI -->|"Wicket Alerts"| Push
+    AI -->|"Persist and Publish"| Redis
 
-    API1 -->|Chat Mod & Ask AI| NIM
-    API2 -->|Chat Mod & Ask AI| NIM
+    API1 -->|"Chat Mod and Ask AI"| NIM
+    API2 -->|"Chat Mod and Ask AI"| NIM
 ```
 
 ### Dual Deployment Compatibility
@@ -68,39 +68,39 @@ Every delivery — whether from the always-live `demo` simulator (`2.8s` interva
 
 ```mermaid
 sequenceDiagram
-    participant Sim as Simulator / Admin
+    participant Sim as Simulator or Admin
     participant API as Node Instance (Leader)
     participant DB as MongoDB
-    participant R as Redis Pub/Sub + Cache
-    participant WS as All Connected Fans (api-1 & api-2)
+    participant R as Redis Pub/Sub and Cache
+    participant WS as Connected Fans (api-1 and api-2)
     participant AI as NVIDIA NIM (Async)
 
     Sim->>API: recordBall(matchId, delivery)
-    API->>DB: findOneAndUpdate(counters, $inc seq)
+    API->>DB: findOneAndUpdate(counters, inc seq)
     DB-->>API: seq = N (strictly increasing)
-    API->>API: computeInningsState() (legal balls, RR, winProb, crease)
-    API->>DB: insert Ball (unique {matchId, seq}) + update Match
-    API->>R: ZADD match:<id>:balls (last 500)
-    API->>R: PUBLISH match:<id>:events (pre-serialized JSON)
-    R-->>WS: ws.send(rawJson) to all local sockets (< 25ms)
+    API->>API: computeInningsState (overs, RR, winProb, crease)
+    API->>DB: insert Ball (unique matchId + seq) and update Match
+    API->>R: ZADD match-balls (last 500)
+    API->>R: PUBLISH match-events (pre-serialized JSON)
+    R-->>WS: ws.send(rawJson) to all sockets (under 25ms)
     Note over API,AI: Live score is already delivered before AI starts
-    opt Over completed (legalBalls % 6 == 0)
-        API->>DB: Settle pending Predictions (10 exact / 3 adjacent)
-        API->>R: PUBLISH leaderboard + over-summary events
+    opt Over completed (every 6 legal balls)
+        API->>DB: Settle pending Predictions (10 exact, 3 adjacent)
+        API->>R: PUBLISH leaderboard and over-summary events
     end
     opt Wicket fell
         API-->>WS: Async Web Push dispatch (VAPID)
     end
-    API->>R: PUBSUB NUMSUB match:<id>:events (viewer gate)
-    alt viewers > 0 OR forceAi
-        API->>AI: 1-line commentary from ball JSON only
-        AI-->>API: Commentary text (or deterministic fallback)
-    else 0 viewers connected
-        API->>API: buildFallbackCommentary() (0 LLM tokens)
+    API->>R: PUBSUB NUMSUB match-events (viewer gate)
+    alt Active viewers present or forceAi
+        API->>AI: Generate 1-line commentary from ball data
+        AI-->>API: Commentary text (or fallback)
+    else Zero viewers connected
+        API->>API: buildFallbackCommentary (0 LLM tokens)
     end
-    API->>DB: Update Ball.commentary + hot cache
-    API->>R: PUBLISH { type: "commentary", seq, commentary }
-    R-->>WS: Attach commentary line smoothly under ball #N
+    API->>DB: Update Ball.commentary and hot cache
+    API->>R: PUBLISH commentary event (seq, text)
+    R-->>WS: Attach commentary line under ball N
 ```
 
 **Why this matters:** Cloud LLM calls take hundreds of milliseconds to seconds. Running commentary in `setImmediate(...)` guarantees the **M3 `< 1s` fan-out SLA** is never stalled by LLM latency or rate limits.
@@ -113,12 +113,12 @@ When a fan reconnects via `WS /ws?matchId=demo&since=42` ([hub.js](backend/src/w
 
 ```mermaid
 flowchart LR
-    A["Client Connects<br/>since = 42"] --> B["Join room with<br/>replaying = true<br/>pendingBuffer = []"]
-    B --> C["Fetch seq > 42 ascending<br/>(Redis ZSET cache first,<br/>MongoDB fallback)"]
-    C --> D["Stream missed balls<br/>#43, #44, #45<br/>track lastSentSeq = 45"]
-    D --> E["Flush pendingBuffer[]<br/>DROP any ball with<br/>seq <= lastSentSeq"]
-    E --> F["Set replaying = false<br/>Send { type: 'synced',<br/>lastSeq, replayedCount }"]
-    F --> G["Stream live balls<br/>deduplicated by seq"]
+    A["Client connects with since=42"] --> B["Join room: replaying=true, pendingBuffer=[]"]
+    B --> C["Fetch seq above 42 ascending (Redis ZSET or MongoDB)"]
+    C --> D["Stream missed balls 43, 44, 45 (lastSentSeq=45)"]
+    D --> E["Flush pendingBuffer, drop seq at or below lastSentSeq"]
+    E --> F["Set replaying=false, send synced event"]
+    F --> G["Stream live balls deduplicated by seq"]
 ```
 
 - **Server-side race prevention:** Because the socket subscribes to live Pub/Sub events *before* reading historical balls, any ball arriving mid-replay is queued in `pendingBuffer[]` and deduplicated against `lastSentSeq`.
