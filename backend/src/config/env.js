@@ -2,13 +2,18 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+const parseList = (raw) => {
+  if (!raw) return [];
+  return [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
+};
+
 const parseOrigins = (raw) => {
   if (!raw || raw.trim() === '*') return '*';
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  return parseList(raw);
 };
+
+// Supports comma-separated LLM_API_KEYS or single/comma-separated LLM_API_KEY
+const llmApiKeys = parseList(process.env.LLM_API_KEYS || process.env.LLM_API_KEY || '');
 
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -23,7 +28,8 @@ export const env = {
   adminName: process.env.ADMIN_NAME || 'Match Admin',
   llm: {
     baseUrl: (process.env.LLM_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/+$/, ''),
-    apiKey: process.env.LLM_API_KEY || '',
+    apiKey: llmApiKeys[0] || '',
+    apiKeys: llmApiKeys,
     model: process.env.LLM_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b',
     timeoutMs: Number(process.env.LLM_TIMEOUT_MS || 12000),
   },

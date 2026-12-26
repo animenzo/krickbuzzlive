@@ -100,6 +100,7 @@ export async function subscribePattern(pattern, handler) {
 
 // Clean unified pub/sub API without monkey-patching
 const channelSubscribers = new Map(); // channel -> Set<fn>
+const localWrapperMap = new Map(); // `${channel}:${handler}` -> wrapper fn (fixes listener removal!)
 
 export async function subscribeChannel(channel, handler) {
   if (usingRedis && subClient) {
@@ -117,7 +118,10 @@ export async function subscribeChannel(channel, handler) {
     }
     channelSubscribers.get(channel).add(handler);
   } else {
-    localEmitter.on(channel, (msg) => handler(channel, msg));
+    const wrapper = (msg) => handler(channel, msg);
+    if (!localWrapperMap.has(channel)) localWrapperMap.set(channel, new Map());
+    localWrapperMap.get(channel).set(handler, wrapper);
+    localEmitter.on(channel, wrapper);
   }
 }
 
@@ -131,8 +135,31 @@ export async function unsubscribeChannel(channel, handler) {
       await subClient.unsubscribe(channel);
     }
   } else {
-    localEmitter.off(channel, handler);
+    const byHandler = localWrapperMap.get(channel);
+    const wrapper = byHandler?.get(handler);
+    if (wrapper) {
+      localEmitter.off(channel, wrapper);
+      byHandler.delete(handler);
+      if (byHandler.size === 0) localWrapperMap.delete(channel);
+    }
   }
+}
+
+/**
+ * Returns how many active room subscribers exist for `channel` across ALL
+ * instances (via Redis PUBSUB NUMSUB) or on the current node in fallback mode.
+ * Used to skip background AI commentary calls when 0 fans are watching.
+ */
+export async function getChannelSubscriberCount(channel) {
+  if (usingRedis && pubClient) {
+    try {
+      const res = await pubClient.pubsub('NUMSUB', channel);
+      return Number(res?.[1] || 0);
+    } catch {
+      return 0;
+    }
+  }
+  return localEmitter.listenerCount(channel);
 }
 
 /**

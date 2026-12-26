@@ -16,10 +16,11 @@ import {
   cacheBall,
   clearCachedBalls,
   getCachedBallsSince,
+  getChannelSubscriberCount,
   publishEvent,
   updateCachedBallCommentary,
 } from '../config/redis.js';
-import { generateBallCommentary, generateInningsSummary } from './aiService.js';
+import { buildFallbackCommentary, generateBallCommentary, generateInningsSummary } from './aiService.js';
 import { matchEventsChannel, settlePredictionsForOver } from './predictionService.js';
 import { sendWicketPushNotifications } from './pushService.js';
 
@@ -233,7 +234,7 @@ function pickActivePlayers(battingPlayers, bowlingPlayers, inningsState, legalBa
  * - Immediate publish to Redis Pub/Sub (zero blocking on AI!)
  * - Fire-and-forget AI commentary & innings summary
  */
-export async function recordBall(matchId, input = {}) {
+export async function recordBall(matchId, input = {}, { forceAi = false } = {}) {
   const match = await Match.findOne({ matchId });
   if (!match) {
     const err = new Error(`Match '${matchId}' not found`);
@@ -426,10 +427,15 @@ export async function recordBall(matchId, input = {}) {
     });
   }
 
-  // 4) Async non-blocking AI commentary (M6a) — tracks latency delta after live ball broadcast
+  // 4) Async non-blocking AI commentary (M6a) — ONLY calls cloud LLM when at least 1 viewer
+  // is connected (or forceAi=true from admin/contract /simulate), saving quota when idle!
   setImmediate(async () => {
     try {
-      const commentary = await generateBallCommentary(serialized);
+      const subscriberCount = forceAi ? 1 : await getChannelSubscriberCount(matchEventsChannel(matchId));
+      const useCloudLlm = forceAi || subscriberCount > 0;
+      const commentary = useCloudLlm
+        ? await generateBallCommentary(serialized)
+        : buildFallbackCommentary(serialized);
       const aiLatencyMs = Date.now() - deliveredAtMs;
       await Ball.updateOne({ matchId, seq }, { $set: { commentary } });
       await updateCachedBallCommentary(matchId, seq, commentary);

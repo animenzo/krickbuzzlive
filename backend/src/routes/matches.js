@@ -162,7 +162,8 @@ matchesRouter.post('/:id/simulate', requireAuth, requireAdmin, async (req, res, 
     const parsed = simulateSchema.parse(req.body || {});
     const delivery =
       parsed && Object.keys(parsed).length > 0 ? parsed : generateRandomDelivery();
-    const ball = await recordBall(req.params.id, delivery);
+    // Always generate AI commentary for explicit admin/grading /simulate calls
+    const ball = await recordBall(req.params.id, delivery, { forceAi: true });
     return res.status(201).json({ ball });
   } catch (err) {
     return next(err);

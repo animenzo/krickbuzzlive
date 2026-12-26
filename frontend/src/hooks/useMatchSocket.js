@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiRequest } from '../api/client.js';
+import { apiRequest, getWsBaseUrl } from '../api/client.js';
 import { playMatchSound } from '../utils/sound.js';
 
 function getWsUrl(matchId, sinceSeq) {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const host = window.location.host;
-  return `${protocol}//${host}/ws?matchId=${encodeURIComponent(matchId)}&since=${encodeURIComponent(sinceSeq)}`;
+  return `${getWsBaseUrl()}/ws?matchId=${encodeURIComponent(matchId)}&since=${encodeURIComponent(sinceSeq)}`;
 }
 
 const seqKey = (matchId) => `kb_last_seq_${matchId}`;
